@@ -23,8 +23,8 @@
   .pane { display: none; padding: 20px; }
   .pane.active { display: block; }
   label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; display: block; margin-bottom: 6px; }
-  textarea, input[type=text] { width: 100%; background: var(--bg2); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); color: var(--text); font-size: 14px; padding: 12px; font-family: inherit; resize: none; outline: none; }
-  textarea:focus, input[type=text]:focus { border-color: var(--pink); }
+  textarea, input[type=text], input[type=password] { width: 100%; background: var(--bg2); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); color: var(--text); font-size: 14px; padding: 12px; font-family: inherit; resize: none; outline: none; }
+  textarea:focus, input[type=text]:focus, input[type=password]:focus { border-color: var(--pink); }
   .field { margin-bottom: 16px; }
   .btn-main { width: 100%; background: var(--pink); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; padding: 14px; cursor: pointer; }
   .btn-main:disabled { opacity: 0.4; }
@@ -41,6 +41,12 @@
   .analysis-box h3 { font-size: 13px; color: var(--pink); margin-bottom: 8px; }
   .analysis-box p { font-size: 13px; line-height: 1.65; }
   .char-hint { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; }
+  
+  /* Rodapé sutil de configuração */
+  .config-footer { margin-top: 40px; padding: 15px; border-top: 0.5px solid var(--border); text-align: center; }
+  .config-link { font-size: 12px; color: var(--muted); text-decoration: none; cursor: pointer; }
+  .config-link:hover { color: var(--pink); }
+  #key-wrapper { display: none; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -102,7 +108,32 @@
   <div class="results" id="results-analise"></div>
 </div>
 
+<div class="config-footer">
+  <span class="config-link" onclick="toggleKeyField()">⚙️ Configurar Chave de API</span>
+  <div id="key-wrapper">
+    <input type="password" id="api-key-input" placeholder="Cole sua chave nova do Gemini aqui" onchange="saveKey(this.value)">
+    <div class="char-hint" style="text-align:center; margin-top:5px; color:#4caf50; display:none;" id="key-saved-msg">✓ Salva no aparelho!</div>
+  </div>
+</div>
+
 <script>
+window.onload = function() {
+  const savedKey = localStorage.getItem('gemini_api_key');
+  if(savedKey) document.getElementById('api-key-input').value = savedKey;
+};
+
+function toggleKeyField() {
+  const wrapper = document.getElementById('key-wrapper');
+  wrapper.style.display = wrapper.style.display === 'block' ? 'none' : 'block';
+}
+
+function saveKey(val) {
+  localStorage.setItem('gemini_api_key', val.trim());
+  const msg = document.getElementById('key-saved-msg');
+  msg.style.display = 'block';
+  setTimeout(() => msg.style.display = 'none', 2000);
+}
+
 function switchTab(id) {
   document.querySelectorAll('.tab').forEach((t, i) => {
     const ids = ['primeira', 'resposta', 'analise'];
@@ -138,18 +169,10 @@ function renderOptions(container, options, tags) {
 
 function renderAnalysis(container, data) {
   container.innerHTML = '';
-  if (data.score) {
-    container.innerHTML += `<div class="analysis-box"><h3>Temperatura da conversa</h3><p>${escHtml(data.score)}</p></div>`;
-  }
-  if (data.pontos_fortes) {
-    container.innerHTML += `<div class="analysis-box"><h3>O que está funcionando</h3><p>${escHtml(data.pontos_fortes)}</p></div>`;
-  }
-  if (data.riscos) {
-    container.innerHTML += `<div class="analysis-box"><h3>Pontos de atenção</h3><p>${escHtml(data.riscos)}</p></div>`;
-  }
-  if (data.proximos_passos) {
-    container.innerHTML += `<div class="analysis-box"><h3>O que fazer agora</h3><p>${escHtml(data.proximos_passos)}</p></div>`;
-  }
+  if (data.score) container.innerHTML += `<div class="analysis-box"><h3>Temperatura da conversa</h3><p>${escHtml(data.score)}</p></div>`;
+  if (data.pontos_fortes) container.innerHTML += `<div class="analysis-box"><h3>O que está funcionando</h3><p>${escHtml(data.pontos_fortes)}</p></div>`;
+  if (data.riscos) container.innerHTML += `<div class="analysis-box"><h3>Pontos de atenção</h3><p>${escHtml(data.riscos)}</p></div>`;
+  if (data.proximos_passos) container.innerHTML += `<div class="analysis-box"><h3>O que fazer agora</h3><p>${escHtml(data.proximos_passos)}</p></div>`;
 }
 
 function escHtml(str) {
@@ -166,18 +189,14 @@ async function copyText(btn, e) {
   setTimeout(() => { btn.textContent = orig; btn.style.color = ''; }, 1500);
 }
 
-// FUNÇÃO CHAVE: Junta os pedaços da chave de forma invisível para os robôs do GitHub
-function obterChave() {
-  const p1 = "AQ.Ab8RN6KRdCS";
-  const p2 = "i8SY8S7NQnRmsOXX6";
-  const p3 = "7qbkBm-AKXh2paX4R";
-  const p4 = "Qpn4g";
-  return p1 + p2 + p3 + p4;
-}
-
 async function callClaude(prompt) {
-  const chaveMascarada = obterChave();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${chaveMascarada}`;
+  const keyFromStorage = localStorage.getItem('gemini_api_key');
+  if (!keyFromStorage) {
+    alert("Vá até o rodapé e configure uma nova Chave de API ativa.");
+    throw new Error('Chave ausente');
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${keyFromStorage}`;
 
   const response = await fetch(url, {
     method: 'POST',
@@ -185,7 +204,7 @@ async function callClaude(prompt) {
     body: JSON.stringify({
       contents: [{
         parts: [{
-          text: `Você é um assistente especializado em ajudar pessoas a iniciar e manter conversas no app de namoro Hinge. Seu papel é sugerir mensagens naturais e interessantes, nunca cringe. O tom deve ser adulto, descontraído e inteligente. Escreva em português brasileiro informal.
+          text: `Você é um assistente especializado em ajudar pessoas a iniciar e manter conversas no app de namoro Hinge. O tom deve ser adulto, descontraído e inteligente. Escreva em português brasileiro informal.
           REQUISITO OBRIGATÓRIO DE FORMATO: Responda APENAS com o código JSON solicitado, sem blocos de código markdown (\`\`\`json).\n\nPedido:\n${prompt}`
         }]
       }],
@@ -194,14 +213,11 @@ async function callClaude(prompt) {
   });
 
   if (!response.ok) throw new Error('Erro na API');
-
   const data = await response.json();
   let rawText = data.candidates[0].content.parts[0].text.trim();
-  
   if (rawText.startsWith("```")) {
     rawText = rawText.replace(/^```json/, "").replace(/^```/, "").replace(/```$/, "").trim();
   }
-
   return JSON.parse(rawText);
 }
 
@@ -218,7 +234,7 @@ async function gerarPrimeira() {
     const result = await callClaude(prompt);
     renderOptions(document.getElementById('results-primeira'), result.opcoes, ['Descontraída', 'Curiosidade', 'Direta']);
   } catch(e) {
-    document.getElementById('results-primeira').innerHTML = `<p style="color:var(--muted);font-size:13px">Erro ao gerar sugestões.</p>`;
+    document.getElementById('results-primeira').innerHTML = `<p style="color:var(--muted);font-size:13px">Erro ao gerar sugestões. Verifique sua chave nas configurações.</p>`;
   }
   setLoading('primeira', false);
 }
@@ -235,7 +251,7 @@ async function gerarResposta() {
     const result = await callClaude(prompt);
     renderOptions(document.getElementById('results-resposta'), result.opcoes, ['Fluir', 'Aprofundar', 'Avançar']);
   } catch(e) {
-    document.getElementById('results-resposta').innerHTML = `<p style="color:var(--muted);font-size:13px">Erro ao gerar sugestões.</p>`;
+    document.getElementById('results-resposta').innerHTML = `<p style="color:var(--muted);font-size:13px">Erro ao gerar sugestões. Verifique sua chave nas configurações.</p>`;
   }
   setLoading('resposta', false);
 }
@@ -252,7 +268,7 @@ async function analisarConversa() {
     const result = await callClaude(prompt);
     renderAnalysis(document.getElementById('results-analise'), result);
   } catch(e) {
-    document.getElementById('results-analise').innerHTML = `<p style="color:var(--muted);font-size:13px">Erro na análise.</p>`;
+    document.getElementById('results-analise').innerHTML = `<p style="color:var(--muted);font-size:13px">Erro na análise. Verifique sua chave nas configurações.</p>`;
   }
   setLoading('analise', false);
 }
