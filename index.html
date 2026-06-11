@@ -192,10 +192,37 @@ async function copyText(btn, e) {
 async function callClaude(prompt) {
   const keyFromStorage = localStorage.getItem('gemini_api_key');
   if (!keyFromStorage) {
-    alert("Vá até o rodapé e configure uma nova Chave de API ativa.");
+    alert("Vá até o rodapé e configure sua Chave de API.");
     throw new Error('Chave ausente');
   }
 
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${keyFromStorage}`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [{
+          text: `Você é um assistente especializado em ajudar pessoas a iniciar e manter conversas no app de namoro Hinge. O tom deve ser adulto, descontraído e inteligente. Escreva em português brasileiro informal.
+          REQUISITO OBRIGATÓRIO DE FORMATO: Responda APENAS com o código JSON solicitado, sem blocos de código markdown (\`\`\`json).\n\nPedido:\n${prompt}`
+        }]
+      }],
+      generationConfig: { responseMimeType: "application/json" }
+    })
+  });
+
+  if (!response.ok) throw new Error('Erro na API');
+  const data = await response.json();
+  let rawText = data.candidates[0].content.parts[0].text.trim();
+  
+  // Limpeza inteligente simplificada (aceita qualquer tamanho e formato de chave)
+  if (rawText.startsWith("```")) {
+    rawText = rawText.replace(/^
+```json/, "").replace(/^```/, "").replace(/```$/, "").trim();
+  }
+  return JSON.parse(rawText);
+}
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${keyFromStorage}`;
 
   const response = await fetch(url, {
